@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Professional Article PDF Generator</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body{
+    margin:0;
+    font-family:'Poppins', sans-serif;
+    background:linear-gradient(135deg,#1e3c72,#2a5298);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:20px;
+}
+
+h1{
+    color:white;
+    margin-bottom:15px;
+}
+
+.container{
+    width:95%;
+    max-width:1000px;
+    background:white;
+    border-radius:15px;
+    box-shadow:0 10px 25px rgba(0,0,0,0.3);
+    padding:20px;
+}
+
+textarea{
+    width:100%;
+    height:220px;
+    padding:15px;
+    border-radius:10px;
+    border:1px solid #ccc;
+    resize:none;
+    font-size:14px;
+    outline:none;
+}
+
+button{
+    margin-top:15px;
+    padding:10px 20px;
+    border:none;
+    border-radius:8px;
+    background:#2a5298;
+    color:white;
+    font-weight:600;
+    cursor:pointer;
+    margin-right:10px;
+    transition:0.3s;
+}
+
+button:hover{
+    background:#1e3c72;
+}
+
+.preview{
+    margin-top:20px;
+    padding:25px;
+    border-radius:10px;
+    background:#f4f6fa;
+    min-height:150px;
+}
+
+.preview h1{font-size:30px;}
+.preview h2{font-size:24px;}
+.preview h3{font-size:20px;}
+.preview h4{font-size:18px;}
+.preview p{line-height:1.6;}
+.preview ul, .preview ol{padding-left:25px;}
+hr{margin:20px 0;}
+</style>
+</head>
+<body>
+
+<h1>Article / Paper PDF Generator</h1>
+
+<div class="container">
+
+<textarea id="inputText" placeholder="Example:
+# Title
+## Subtitle
+Normal paragraph text.
+
+- Bullet 1
+- Bullet 2
+
+1. First
+2. Second
+
+**Bold text**
+*Italic text*
+
+---
+Conclusion paragraph.
+"></textarea>
+
+<button onclick="generatePreview()">Generate Preview</button>
+<button onclick="downloadPDF()">Download PDF</button>
+
+<div class="preview" id="previewArea"></div>
+
+</div>
+
+<script>
+
+function formatInline(text){
+    text = text.replace(/\*\*(.*?)\*\*/g,"<b>$1</b>");
+    text = text.replace(/\*(.*?)\*/g,"<i>$1</i>");
+    return text;
+}
+
+function convertMarkdown(text){
+    let lines = text.split("\n");
+    let html = "";
+    let inUL = false;
+    let inOL = false;
+
+    lines.forEach(line=>{
+        if(line.startsWith("#### ")){
+            html += "<h4>"+line.substring(5)+"</h4>";
+        }
+        else if(line.startsWith("### ")){
+            html += "<h3>"+line.substring(4)+"</h3>";
+        }
+        else if(line.startsWith("## ")){
+            html += "<h2>"+line.substring(3)+"</h2>";
+        }
+        else if(line.startsWith("# ")){
+            html += "<h1>"+line.substring(2)+"</h1>";
+        }
+        else if(line.startsWith("- ")){
+            if(!inUL){ html+="<ul>"; inUL=true;}
+            html += "<li>"+formatInline(line.substring(2))+"</li>";
+        }
+        else if(line.match(/^\d+\. /)){
+            if(!inOL){ html+="<ol>"; inOL=true;}
+            html += "<li>"+formatInline(line.replace(/^\d+\. /,''))+"</li>";
+        }
+        else if(line==="---"){
+            html+="<hr>";
+        }
+        else{
+            if(inUL){ html+="</ul>"; inUL=false;}
+            if(inOL){ html+="</ol>"; inOL=false;}
+            html+="<p>"+formatInline(line)+"</p>";
+        }
+    });
+
+    if(inUL) html+="</ul>";
+    if(inOL) html+="</ol>";
+
+    return html;
+}
+
+function generatePreview(){
+    let text=document.getElementById("inputText").value;
+    document.getElementById("previewArea").innerHTML=convertMarkdown(text);
+}
+
+async function downloadPDF(){
+    const { jsPDF } = window.jspdf;
+    let doc = new jsPDF();
+    let y = 15;
+    let lineHeight = 7;
+    let text = document.getElementById("inputText").value.split("\n");
+
+    text.forEach(line=>{
+        if(y>280){ doc.addPage(); y=15;}
+
+        if(line.startsWith("# ")){
+            doc.setFont("helvetica","bold");
+            doc.setFontSize(22);
+            doc.text(line.substring(2),10,y);
+            y+=12;
+        }
+        else if(line.startsWith("## ")){
+            doc.setFont("helvetica","bold");
+            doc.setFontSize(18);
+            doc.text(line.substring(3),10,y);
+            y+=10;
+        }
+        else if(line.startsWith("### ")){
+            doc.setFont("helvetica","bold");
+            doc.setFontSize(15);
+            doc.text(line.substring(4),10,y);
+            y+=9;
+        }
+        else if(line.startsWith("#### ")){
+            doc.setFont("helvetica","bold");
+            doc.setFontSize(13);
+            doc.text(line.substring(5),10,y);
+            y+=8;
+        }
+        else if(line.startsWith("- ")){
+            doc.setFont("helvetica","normal");
+            doc.setFontSize(12);
+            let split=doc.splitTextToSize("• "+line.substring(2),180);
+            doc.text(split,10,y);
+            y+=split.length*lineHeight;
+        }
+        else if(line.match(/^\d+\. /)){
+            doc.setFont("helvetica","normal");
+            doc.setFontSize(12);
+            let split=doc.splitTextToSize(line,180);
+            doc.text(split,10,y);
+            y+=split.length*lineHeight;
+        }
+        else if(line==="---"){
+            doc.line(10,y,200,y);
+            y+=10;
+        }
+        else{
+            doc.setFont("helvetica","normal");
+            doc.setFontSize(12);
+            let split=doc.splitTextToSize(line,180);
+            doc.text(split,10,y);
+            y+=split.length*lineHeight;
+        }
+    });
+
+    doc.save("article.pdf");
+}
+
+</script>
+
+</body>
+</html>
